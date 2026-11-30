@@ -4,7 +4,7 @@ import { LEDGER_COLLECTIONS } from "../config/constants.js";
 // Identity fields of a ledger record never change. Date/amount/paid/method may be corrected by the app
 // (each edit is kept in the record's own `history`); records are never deleted, only voided.
 const IMMUTABLE = {
-  entries: ["cid", "lines"],
+  entries: ["cid"],
   payments: ["cid", "entryId"],
   misc: ["cid", "type"],
 };
