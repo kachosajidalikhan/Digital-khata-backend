@@ -26,17 +26,21 @@ export async function register({ shopName, username, password }) {
 }
 
 export async function login({ username, password }) {
-  const user = await User.findOne({ username: username.toLowerCase(), active: true });
-  // same message for unknown user / wrong password
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, "Wrong username or password", "bad_credentials");
+  const user = await User.findOne({ username: username.toLowerCase() });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash)))
+    throw new HttpError(401, "Wrong username or password", "bad_credentials");
+  // password sahi hone ke baad hi batao ke account band hai (anjaan logon ko pata na chale)
+  if (!user.active) throw new HttpError(403, "Account disabled", "account_disabled");
   return session(user, await Shop.findById(user.shopId).lean());
 }
 
 export async function refresh(refreshToken) {
   let p;
   try { p = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET); } catch { throw new HttpError(401, "Session expired", "auth"); }
-  const user = await User.findOne({ _id: p.sub, active: true });
-  if (!user || user.tokenVersion !== p.tv) throw new HttpError(401, "Session expired", "auth");
+  const user = await User.findById(p.sub);
+  if (!user) throw new HttpError(401, "Session expired", "auth");
+  if (!user.active) throw new HttpError(403, "Account disabled", "account_disabled");
+  if (user.tokenVersion !== p.tv) throw new HttpError(401, "Session expired", "auth");
   return session(user, await Shop.findById(user.shopId).lean());
 }
 

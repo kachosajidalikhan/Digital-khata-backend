@@ -1,13 +1,22 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
+import { User } from "../db/models/index.js";
 import { HttpError } from "./error.js";
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
+  let p;
   try {
-    const p = jwt.verify((req.headers.authorization || "").replace(/^Bearer /, ""), env.JWT_SECRET);
-    req.user = { id: p.sub, shopId: p.shopId, role: p.role };
-    next();
+    p = jwt.verify((req.headers.authorization || "").replace(/^Bearer /, ""), env.JWT_SECRET);
   } catch {
-    next(new HttpError(401, "Unauthorized", "auth"));   // 401 => frontend refreshes the token / logs out
+    return next(new HttpError(401, "Unauthorized", "auth"));
+  }
+  try {
+    const u = await User.findById(p.sub).select("active role shopId").lean();
+    if (!u) return next(new HttpError(401, "Unauthorized", "auth"));
+    if (!u.active) return next(new HttpError(403, "Account disabled", "account_disabled"));
+    req.user = { id: p.sub, shopId: u.shopId, role: u.role }; // token ki nahi, DB ki taza values
+    next();
+  } catch (e) {
+    next(e);
   }
 }
